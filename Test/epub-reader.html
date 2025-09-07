@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lector EPUB Inclusivo - Control por Mirada</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            background: #f5f5dc;
+            color: #2c2c2c;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .book-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 30px rgba(0,0,0,0.2);
+        }
+
+        .book-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #8B4513, #A0522D);
+            color: white;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .book-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .book-author {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .page-content {
+            flex: 1;
+            padding: 40px;
+            font-size: 18px;
+            line-height: 1.8;
+            text-align: justify;
+            overflow-y: auto;
+            background: #fafafa;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .page-content.turning {
+            opacity: 0;
+        }
+
+        .page-number {
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+            margin-top: 20px;
+            font-style: italic;
+        }
+
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 40px;
+            background: #2c2c2c;
+            position: relative;
+        }
+
+        .nav-button {
+            width: 120px;
+            height: 60px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .prev-button {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .next-button {
+            background: linear-gradient(135deg, #2196F3, #1976D2);
+            color: white;
+        }
+
+        .nav-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .nav-button.selected {
+            transform: translateY(-2px) scale(1.1);
+            box-shadow: 0 8px 25px rgba(255, 255, 0, 0.6);
+            border: 3px solid yellow;
+            animation: selectedPulse 1s infinite ease-in-out;
+        }
+
+        @keyframes selectedPulse {
+            0% { box-shadow: 0 8px 25px rgba(255, 255, 0, 0.6); }
+            50% { box-shadow: 0 8px 35px rgba(255, 255, 0, 0.9); }
+            100% { box-shadow: 0 8px 25px rgba(255, 255, 0, 0.6); }
+        }
+
+        .nav-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .gaze-indicator {
+            position: fixed; /* Cambiado de absolute a fixed */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px; /* Más grande para mayor visibilidad */
+            height: 30px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 0, 0, 0.9), rgba(255, 100, 100, 0.7));
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            pointer-events: none;
+            z-index: 9999; /* Z-index muy alto */
+            transition: all 0.05s ease; /* Transición más rápida */
+            display: none;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.8), 0 0 40px rgba(255, 0, 0, 0.4);
+        }
+
+        .gaze-indicator.tracking {
+            animation: tobiiPulse 1s infinite ease-in-out;
+        }
+
+        .gaze-indicator.stable {
+            background: radial-gradient(circle, rgba(0, 255, 0, 0.8), rgba(100, 255, 100, 0.6));
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.5);
+        }
+
+        @keyframes tobiiPulse {
+            0% { 
+                transform: translate(-50%, -50%) scale(1);
+                box-shadow: 0 0 15px rgba(255, 0, 0, 0.5);
+            }
+            50% { 
+                transform: translate(-50%, -50%) scale(1.2);
+                box-shadow: 0 0 25px rgba(255, 0, 0, 0.8);
+            }
+            100% { 
+                transform: translate(-50%, -50%) scale(1);
+                box-shadow: 0 0 15px rgba(255, 0, 0, 0.5);
+            }
+        }
+
+        .progress-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 12px;
+            text-align: center;
+            min-width: 150px;
+        }
+
+        .chapter-title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #8B4513;
+            border-bottom: 2px solid #D2B48C;
+            padding-bottom: 10px;
+        }
+
+        /* Efectos de página */
+        .page-flip-animation {
+            animation: pageFlip 0.6s ease-in-out;
+        }
+
+        @keyframes pageFlip {
+            0% { transform: rotateY(0deg); }
+            50% { transform: rotateY(-90deg); }
+            100% { transform: rotateY(0deg); }
+        }
+
+        /* Responsivo */
+        @media (max-width: 768px) {
+            .page-content {
+                padding: 20px;
+                font-size: 16px;
+            }
+            
+            .navigation {
+                padding: 15px 20px;
+            }
+            
+            .nav-button {
+                width: 100px;
+                height: 50px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="book-container">
+        <div class="book-header">
+            <div class="book-title">El Viaje de las Palabras</div>
+            <div class="book-author">Una Historia de Lorem Ipsum</div>
+        </div>
+
+        <div class="page-content" id="pageContent">
+            <div class="chapter-title" id="chapterTitle">Capítulo 1: El Comienzo</div>
+            <div id="pageText">Cargando...</div>
+            <div class="page-number" id="pageNumber">Página 1 de 50</div>
+        </div>
+
+        <div class="navigation">
+            <button class="nav-button prev-button" id="prevBtn">
+                <span>◀</span>
+                <span>Anterior</span>
+            </button>
+
+            <div class="progress-info">
+                <div>Lector EPUB con Control Direccional + Parpadeo Simple</div>
+                <div id="gazeStatus">Esperando conexión Tobii...</div>
+                <div id="tobiiCoords" style="font-size: 10px; opacity: 0.7;">Coordenadas: --</div>
+                <div style="font-size: 11px; margin-top: 5px; opacity: 0.8;">
+                    👀 Mira IZQUIERDA/DERECHA para seleccionar | 👁️ Parpadea para activar
+                </div>
+                <div style="font-size: 10px; margin-top: 3px; opacity: 0.6; color: #888;">
+                    🧪 Pruebas: ← → seleccionar | ESPACIO parpadeo | ENTER activar directo
+                </div>
+            </div>
+
+            <button class="nav-button next-button" id="nextBtn">
+                <span>Siguiente</span>
+                <span>▶</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="gaze-indicator" id="gazeIndicator"></div>
+
+    <script>
+        class EpubReader {
+            constructor() {
+                console.log('📖 Inicializando EpubReader...');
+                
+                this.currentPage = 1;
+                this.totalPages = 50;
+                this.selectedButton = 'none'; // 'prev', 'next', 'none'
+                
+                // Sistema de detección de dirección
+                this.gazeHistory = [];
+                this.DIRECTION_THRESHOLD = 200; // píxeles para considerar dirección
+                this.CENTER_X = window.innerWidth / 2;
+                
+                // Sistema de detección de parpadeo mejorado
+                this.blinkHistory = [];
+                this.lastValidGaze = Date.now();
+                this.lastGazePosition = { x: 0, y: 0 };
+                this.BLINK_TIMEOUT = 100; // ms sin datos = posible parpadeo
+                this.SINGLE_BLINK_COOLDOWN = 800; // evitar activación múltiple
+                this.MOVEMENT_THRESHOLD = 200; // píxeles de movimiento súbito para detectar parpadeo
+                this.invalidDataCount = 0;
+                this.INVALID_DATA_THRESHOLD = 3; // número de datos inválidos consecutivos
+                
+                this.initializeBook();
+                this.setupEventListeners();
+                this.startGazeSimulation();
+            }
+
+            initializeBook() {
+                this.bookData = this.generateLoremIpsumBook();
+                this.renderCurrentPage();
+            }
+
+            generateLoremIpsumBook() {
+                const chapters = [
+                    "El Comienzo", "El Viaje", "Los Descubrimientos", "Las Aventuras",
+                    "Los Desafíos", "La Sabiduría", "El Retorno", "La Conclusión"
+                ];
+
+                const loremParagraphs = [
+                    "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+                    
+                    "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+                    
+                    "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.",
+                    
+                    "Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet.",
+                    
+                    "At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident.",
+                    
+                    "Et harum quidem rerum facilis est et expedita distinctio. Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus, omnis voluptas assumenda est.",
+                    
+                    "Temporibus autem quibusdam et aut officiis debitis aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae sint et molestiae non recusandae. Itaque earum rerum hic tenetur a sapiente delectus ut aut reiciendis."
+                ];
+
+                const book = {};
+                for (let i = 1; i <= this.totalPages; i++) {
+                    const chapterIndex = Math.floor((i - 1) / (this.totalPages / chapters.length));
+                    const paragraphCount = Math.floor(Math.random() * 3) + 2; // 2-4 párrafos por página
+                    
+                    let content = "";
+                    for (let j = 0; j < paragraphCount; j++) {
+                        const randomParagraph = loremParagraphs[Math.floor(Math.random() * loremParagraphs.length)];
+                        content += `<p style="margin-bottom: 15px;">${randomParagraph}</p>`;
+                    }
+                    
+                    book[i] = {
+                        chapter: `Capítulo ${chapterIndex + 1}: ${chapters[chapterIndex]}`,
+                        content: content
+                    };
+                }
+                
+                return book;
+            }
+
+            renderCurrentPage() {
+                const pageData = this.bookData[this.currentPage];
+                const pageContent = document.getElementById('pageContent');
+                
+                // Animación de cambio de página
+                pageContent.classList.add('turning');
+                
+                setTimeout(() => {
+                    document.getElementById('chapterTitle').textContent = pageData.chapter;
+                    document.getElementById('pageText').innerHTML = pageData.content;
+                    document.getElementById('pageNumber').textContent = `Página ${this.currentPage} de ${this.totalPages}`;
+                    
+                    // Actualizar estado de botones
+                    document.getElementById('prevBtn').disabled = this.currentPage === 1;
+                    document.getElementById('nextBtn').disabled = this.currentPage === this.totalPages;
+                    
+                    pageContent.classList.remove('turning');
+                }, 300);
+            }
+
+            setupEventListeners() {
+                document.getElementById('prevBtn').addEventListener('click', () => this.previousPage());
+                document.getElementById('nextBtn').addEventListener('click', () => this.nextPage());
+                
+                // Atajo de teclado para probar el sistema de parpadeo
+                document.addEventListener('keydown', (e) => {
+                    if (e.code === 'Space') {
+                        e.preventDefault();
+                        console.log('🧪 PRUEBA: Simulando parpadeo con SPACE');
+                        this.detectBlink();
+                    }
+                    
+                    if (e.code === 'Enter') {
+                        e.preventDefault();
+                        console.log('🧪 PRUEBA: Activación directa con ENTER');
+                        this.executeSelectedAction();
+                    }
+                    
+                    // Atajo para cambiar selección manualmente
+                    if (e.code === 'ArrowLeft') {
+                        e.preventDefault();
+                        this.selectedButton = 'prev';
+                        this.updateButtonSelection();
+                        console.log('🧪 PRUEBA: Botón anterior seleccionado manualmente');
+                    }
+                    if (e.code === 'ArrowRight') {
+                        e.preventDefault();
+                        this.selectedButton = 'next';
+                        this.updateButtonSelection();
+                        console.log('🧪 PRUEBA: Botón siguiente seleccionado manualmente');
+                    }
+                });
+            }
+
+            previousPage() {
+                if (this.currentPage > 1) {
+                    this.currentPage--;
+                    this.renderCurrentPage();
+                }
+            }
+
+            nextPage() {
+                if (this.currentPage < this.totalPages) {
+                    this.currentPage++;
+                    this.renderCurrentPage();
+                }
+            }
+
+            startGazeSimulation() {
+                console.log('🔴 Iniciando simulación de mirada...');
+                
+                // Mostrar el indicador inmediatamente
+                const gazeIndicator = document.getElementById('gazeIndicator');
+                if (gazeIndicator) {
+                    gazeIndicator.style.display = 'block';
+                    console.log('✅ Indicador de mirada activado');
+                } else {
+                    console.error('❌ No se encontró el indicador de mirada');
+                }
+                
+                // Conectar al WebSocket del Tobii Bridge
+                this.connectToTobii();
+            }
+
+            connectToTobii() {
+                const WS_URL = 'ws://127.0.0.1:8765';
+                console.log('Conectando a Tobii Bridge...');
+                
+                this.ws = new WebSocket(WS_URL);
+                
+                this.ws.onopen = () => {
+                    console.log('✅ Conectado al Tobii Bridge');
+                    document.getElementById('gazeStatus').textContent = 'Tobii conectado - Mira un botón por 3 segundos';
+                    document.getElementById('gazeStatus').style.color = 'lightgreen';
+                };
+                
+                this.ws.onmessage = (e) => {
+                    try {
+                        const data = JSON.parse(e.data);
+                        
+                        if (data.valid) {
+                            // Detectar movimiento súbito (posible parpadeo)
+                            this.detectSuddenMovement(data.x, data.y);
+                            
+                            // Registrar datos válidos
+                            this.lastValidGaze = Date.now();
+                            this.lastGazePosition = { x: data.x, y: data.y };
+                            this.invalidDataCount = 0; // Resetear contador de datos inválidos
+                            
+                            // Procesar dirección de mirada
+                            this.processGazeDirection(data.x, data.y);
+                            
+                            // Actualizar posición del cursor
+                            this.updateGazePosition(data.x, data.y);
+                            
+                            // Mostrar coordenadas en tiempo real
+                            if (Math.random() < 0.1) {
+                                document.getElementById('tobiiCoords').textContent = 
+                                    `Tobii: (${Math.round(data.x)}, ${Math.round(data.y)}) | Dirección: ${this.selectedButton}`;
+                            }
+                        } else {
+                            // Datos inválidos - posible parpadeo
+                            this.invalidDataCount++;
+                            console.log(`❌ Datos inválidos consecutivos: ${this.invalidDataCount}`);
+                            
+                            if (this.invalidDataCount >= this.INVALID_DATA_THRESHOLD) {
+                                this.detectBlink();
+                                this.invalidDataCount = 0; // Resetear después de procesar
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error parsing Tobii data:', error);
+                    }
+                };
+                
+                this.ws.onclose = () => {
+                    console.log('❌ Desconectado del Tobii Bridge');
+                    document.getElementById('gazeStatus').textContent = 'Tobii desconectado - Intentando reconectar...';
+                    document.getElementById('gazeStatus').style.color = 'orange';
+                    
+                    // Intentar reconectar después de 2 segundos
+                    setTimeout(() => this.connectToTobii(), 2000);
+                };
+                
+                this.ws.onerror = (error) => {
+                    console.error('Error en Tobii Bridge:', error);
+                    document.getElementById('gazeStatus').textContent = 'Error de conexión Tobii';
+                    document.getElementById('gazeStatus').style.color = 'red';
+                };
+            }
+
+            processGazeDirection(x, y) {
+                // Agregar al historial de mirada
+                this.gazeHistory.push({
+                    x: x,
+                    y: y,
+                    time: Date.now()
+                });
+                
+                // Mantener solo últimas 10 muestras (últimos ~500ms)
+                if (this.gazeHistory.length > 10) {
+                    this.gazeHistory.shift();
+                }
+                
+                // Determinar dirección basada en posición relativa al centro
+                let newSelection = 'none';
+                
+                if (x < this.CENTER_X - this.DIRECTION_THRESHOLD) {
+                    newSelection = 'prev'; // Mirando a la izquierda
+                    console.log(`👀 Mirando IZQUIERDA: x=${Math.round(x)} < ${Math.round(this.CENTER_X - this.DIRECTION_THRESHOLD)}`);
+                } else if (x > this.CENTER_X + this.DIRECTION_THRESHOLD) {
+                    newSelection = 'next'; // Mirando a la derecha
+                    console.log(`👀 Mirando DERECHA: x=${Math.round(x)} > ${Math.round(this.CENTER_X + this.DIRECTION_THRESHOLD)}`);
+                } else {
+                    console.log(`👀 Mirando CENTRO: x=${Math.round(x)} (Centro: ${Math.round(this.CENTER_X)})`);
+                }
+                
+                // Solo cambiar si hay un cambio real y verificar disponibilidad de botones
+                if (newSelection !== this.selectedButton) {
+                    if (newSelection === 'prev' && this.currentPage <= 1) {
+                        console.log(`❌ No puede ir a página anterior - ya en página ${this.currentPage}`);
+                        newSelection = 'none'; // No puede ir a página anterior
+                    }
+                    if (newSelection === 'next' && this.currentPage >= this.totalPages) {
+                        console.log(`❌ No puede ir a página siguiente - ya en página ${this.currentPage} de ${this.totalPages}`);
+                        newSelection = 'none'; // No puede ir a página siguiente
+                    }
+                    
+                    console.log(`🔄 Cambiando selección: "${this.selectedButton}" → "${newSelection}"`);
+                    this.selectedButton = newSelection;
+                    this.updateButtonSelection();
+                }
+            }
+
+            updateButtonSelection() {
+                const prevBtn = document.getElementById('prevBtn');
+                const nextBtn = document.getElementById('nextBtn');
+                
+                // Limpiar selecciones previas
+                prevBtn.classList.remove('selected');
+                nextBtn.classList.remove('selected');
+                
+                // Aplicar selección actual
+                if (this.selectedButton === 'prev') {
+                    prevBtn.classList.add('selected');
+                    document.getElementById('gazeStatus').textContent = `ANTERIOR seleccionado (${this.currentPage}→${this.currentPage-1}) - Parpadea para activar`;
+                    document.getElementById('gazeStatus').style.color = 'lightgreen';
+                } else if (this.selectedButton === 'next') {
+                    nextBtn.classList.add('selected');
+                    document.getElementById('gazeStatus').textContent = `SIGUIENTE seleccionado (${this.currentPage}→${this.currentPage+1}) - Parpadea para activar`;
+                    document.getElementById('gazeStatus').style.color = 'lightblue';
+                } else {
+                    document.getElementById('gazeStatus').textContent = `Página ${this.currentPage}/${this.totalPages} - Mira izquierda/derecha para seleccionar`;
+                    document.getElementById('gazeStatus').style.color = 'white';
+                }
+            }
+
+            detectSuddenMovement(x, y) {
+                if (this.lastGazePosition.x !== 0 && this.lastGazePosition.y !== 0) {
+                    const distance = Math.sqrt(
+                        Math.pow(x - this.lastGazePosition.x, 2) + 
+                        Math.pow(y - this.lastGazePosition.y, 2)
+                    );
+                    
+                    if (distance > this.MOVEMENT_THRESHOLD) {
+                        console.log(`🔥 Movimiento súbito detectado: ${Math.round(distance)}px (threshold: ${this.MOVEMENT_THRESHOLD}px)`);
+                        this.detectBlink();
+                    }
+                }
+            }
+
+            detectBlink() {
+                const now = Date.now();
+                
+                // Verificar cooldown para evitar múltiples activaciones
+                const lastBlink = this.blinkHistory[this.blinkHistory.length - 1] || 0;
+                const timeSinceLastBlink = now - lastBlink;
+                
+                if (timeSinceLastBlink > this.SINGLE_BLINK_COOLDOWN) {
+                    // Registrar parpadeo y ejecutar inmediatamente
+                    this.blinkHistory.push(now);
+                    console.log(`👁️ PARPADEO DETECTADO! Ejecutando acción... (Método: múltiple)`);
+                    
+                    // Mostrar estado en pantalla
+                    document.getElementById('gazeStatus').textContent = '¡PARPADEO! Ejecutando acción...';
+                    document.getElementById('gazeStatus').style.color = 'lime';
+                    
+                    // Ejecutar acción inmediatamente
+                    this.executeSelectedAction();
+                    
+                    // Resetear estado después de un momento
+                    setTimeout(() => {
+                        document.getElementById('gazeStatus').textContent = 'Esperando parpadeo...';
+                        document.getElementById('gazeStatus').style.color = 'white';
+                    }, 1500);
+                } else {
+                    console.log(`👁️ Parpadeo ignorado - Cooldown activo (${Math.round(timeSinceLastBlink)}ms < ${this.SINGLE_BLINK_COOLDOWN}ms)`);
+                }
+            }
+
+            executeSelectedAction() {
+                console.log(`🎯 executeSelectedAction llamada - Botón seleccionado: "${this.selectedButton}", Página actual: ${this.currentPage}`);
+                
+                if (this.selectedButton === 'prev' && this.currentPage > 1) {
+                    console.log(`⬅️ Ejecutando página anterior: ${this.currentPage} → ${this.currentPage - 1}`);
+                    this.previousPage();
+                    document.getElementById('gazeStatus').textContent = '¡Página anterior activada!';
+                    document.getElementById('gazeStatus').style.color = 'yellow';
+                } else if (this.selectedButton === 'next' && this.currentPage < this.totalPages) {
+                    console.log(`➡️ Ejecutando página siguiente: ${this.currentPage} → ${this.currentPage + 1}`);
+                    this.nextPage();
+                    document.getElementById('gazeStatus').textContent = '¡Página siguiente activada!';
+                    document.getElementById('gazeStatus').style.color = 'yellow';
+                } else {
+                    console.log(`❌ No se puede ejecutar acción - selectedButton: "${this.selectedButton}", currentPage: ${this.currentPage}, totalPages: ${this.totalPages}`);
+                    document.getElementById('gazeStatus').textContent = `Sin acción - Botón: ${this.selectedButton}`;
+                    document.getElementById('gazeStatus').style.color = 'orange';
+                }
+                
+                // Resetear selección después de un momento
+                setTimeout(() => {
+                    this.selectedButton = 'none';
+                    this.updateButtonSelection();
+                }, 1500);
+            }
+
+            updateGazePosition(x, y) {
+                const gazeIndicator = document.getElementById('gazeIndicator');
+                
+                if (gazeIndicator) {
+                    // Actualizar posición del círculo rojo (posición fija en la ventana)
+                    gazeIndicator.style.left = (x - 15) + 'px'; // Ajustado para el nuevo tamaño
+                    gazeIndicator.style.top = (y - 15) + 'px';
+                    gazeIndicator.style.display = 'block'; // Asegurar que esté visible
+                    gazeIndicator.style.transform = 'none'; // Quitar el transform center para usar posición absoluta
+                    gazeIndicator.classList.add('tracking');
+                    
+                    // Log ocasional para depurar
+                    if (Math.random() < 0.01) { // 1% de las veces
+                        console.log(`🔴 Indicador actualizado: (${x}, ${y})`);
+                    }
+                } else {
+                    console.error('❌ No se encontró gazeIndicator en updateGazePosition');
+                }
+            }
+
+            updateGazePosition(x, y) {
+                const gazeIndicator = document.getElementById('gazeIndicator');
+                
+                if (gazeIndicator) {
+                    // Actualizar posición del círculo rojo
+                    gazeIndicator.style.left = (x - 15) + 'px'; // Ajustado para el nuevo tamaño
+                    gazeIndicator.style.top = (y - 15) + 'px';
+                    gazeIndicator.style.display = 'block'; // Asegurar que esté visible
+                    gazeIndicator.style.transform = 'none'; // Quitar el transform center
+                    gazeIndicator.classList.add('tracking');
+                    
+                    // Log ocasional para depurar
+                    if (Math.random() < 0.005) { // 0.5% de las veces para no saturar
+                        console.log(`🔴 Indicador actualizado: (${x}, ${y})`);
+                    }
+                } else {
+                    console.error('❌ No se encontró gazeIndicator en updateGazePosition');
+                }
+            }
+
+            checkGazeTarget(x, y) {
+                // Ya no necesitamos esta función - usamos detección por dirección
+                // Se mantiene por compatibilidad pero no hace nada
+            }
+        }
+
+        // Inicializar el lector cuando se carga la página
+        document.addEventListener('DOMContentLoaded', () => {
+            new EpubReader();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Tobii WebSocket Connection</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        #cursor { 
+            position: fixed; 
+            width: 20px; 
+            height: 20px; 
+            border: 2px solid red; 
+            border-radius: 50%; 
+            pointer-events: none; 
+            z-index: 1000;
+            display: none;
+            background: rgba(255, 0, 0, 0.3);
+        }
+        .log { margin: 5px 0; }
+        .error { color: red; }
+        .success { color: green; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>Tobii WebSocket Test</h1>
+    <div id="status">Connecting...</div>
+    <div id="logs"></div>
+    <div id="cursor"></div>
+
+    <script>
+        const cursor = document.getElementById('cursor');
+        const status = document.getElementById('status');
+        const logs = document.getElementById('logs');
+        let smooth = {x: 100, y: 100, valid: false};
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = 'log ' + type;
+            div.textContent = new Date().toLocaleTimeString() + ' - ' + message;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+            console.log(message);
+        }
+
+        function connect() {
+            log('Attempting to connect to ws://127.0.0.1:8765', 'info');
+            const ws = new WebSocket('ws://127.0.0.1:8765');
+
+            ws.onopen = () => {
+                log('WebSocket connected successfully!', 'success');
+                status.textContent = 'Connected';
+                status.style.color = 'green';
+            };
+
+            ws.onclose = (event) => {
+                log('WebSocket closed. Code: ' + event.code + ', Reason: ' + event.reason, 'error');
+                status.textContent = 'Disconnected';
+                status.style.color = 'red';
+                setTimeout(connect, 2000);
+            };
+
+            ws.onerror = (error) => {
+                log('WebSocket error: ' + error, 'error');
+                status.textContent = 'Error';
+                status.style.color = 'red';
+            };
+
+            ws.onmessage = (e) => {
+                try {
+                    const d = JSON.parse(e.data);
+                    
+                    if (!d.valid) {
+                        log('Received invalid gaze data', 'error');
+                        return;
+                    }
+
+                    // Log raw coordinates
+                    log('Raw coordinates: x=' + d.x + ', y=' + d.y, 'info');
+
+                    // Obtener la posición del panel en la pantalla
+                    const panelLeft = window.screenX || 0;
+                    const panelTop = window.screenY || 0;
+                    const panelWidth = window.innerWidth;
+                    const panelHeight = window.innerHeight;
+                    
+                    // Convertir coordenadas absolutas de pantalla a coordenadas relativas del panel
+                    const windowX = d.x - panelLeft;
+                    const windowY = d.y - panelTop;
+                    
+                    // Verificar si está dentro del panel
+                    if (windowX < 0 || windowX > panelWidth || windowY < 0 || windowY > panelHeight) {
+                        log('Gaze outside panel bounds: ' + windowX + ',' + windowY + ' (panel: 0,0 to ' + panelWidth + ',' + panelHeight + ')', 'error');
+                        return;
+                    }
+                    
+                    // Apply smoothing
+                    if (!smooth.valid) {
+                        smooth.x = windowX;
+                        smooth.y = windowY;
+                        smooth.valid = true;
+                        log('First valid gaze data received', 'success');
+                    } else {
+                        smooth.x = 0.3 * windowX + 0.7 * smooth.x;
+                        smooth.y = 0.3 * windowY + 0.7 * smooth.y;
+                    }
+                    
+                    // Update cursor position
+                    cursor.style.left = (smooth.x - 10) + 'px';
+                    cursor.style.top = (smooth.y - 10) + 'px';
+                    cursor.style.display = 'block';
+                    
+                    // Log processed coordinates every 10th message to avoid spam
+                    if (Math.random() < 0.1) {
+                        log('Panel at screen: ' + panelLeft + ',' + panelTop + ' Size: ' + panelWidth + 'x' + panelHeight, 'info');
+                        log('Screen coords: ' + d.x + ',' + d.y + ' -> Panel coords: ' + windowX + ',' + windowY + ' -> Cursor: ' + smooth.x.toFixed(1) + ',' + smooth.y.toFixed(1), 'info');
+                    }
+                    
+                } catch (error) {
+                    log('Error processing message: ' + error, 'error');
+                }
+            };
+        }
+
+        connect();
+    </script>
+</body>
+</html>
