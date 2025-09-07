@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lector EPUB Inclusivo - Control por Mirada</title>
+    <title>Inclusive EPUB Reader - Eye Tracking Control</title>
     <style>
         * {
             margin: 0;
@@ -192,7 +192,7 @@
             padding-bottom: 10px;
         }
 
-        /* Efectos de página */
+        /* Page effects */
         .page-flip-animation {
             animation: pageFlip 0.6s ease-in-out;
         }
@@ -232,29 +232,29 @@
         <div class="page-content" id="pageContent">
             <div class="chapter-title" id="chapterTitle">Capítulo 1: El Comienzo</div>
             <div id="pageText">Cargando...</div>
-            <div class="page-number" id="pageNumber">Página 1 de 50</div>
+            <div class="page-number" id="pageNumber">Page 1 of 50</div>
         </div>
 
         <div class="navigation">
             <button class="nav-button prev-button" id="prevBtn">
                 <span>◀</span>
-                <span>Anterior</span>
+                <span>Previous</span>
             </button>
 
             <div class="progress-info">
-                <div>Lector EPUB con Control Direccional + Parpadeo Simple</div>
-                <div id="gazeStatus">Esperando conexión Tobii...</div>
-                <div id="tobiiCoords" style="font-size: 10px; opacity: 0.7;">Coordenadas: --</div>
+                <div>EPUB Reader with Directional Control + Simple Blink</div>
+                <div id="gazeStatus">Waiting for Tobii connection...</div>
+                <div id="tobiiCoords" style="font-size: 10px; opacity: 0.7;">Coordinates: --</div>
                 <div style="font-size: 11px; margin-top: 5px; opacity: 0.8;">
-                    👀 Mira IZQUIERDA/DERECHA para seleccionar | 👁️ Parpadea para activar
+                    👀 Look LEFT/RIGHT to select | 👁️ Blink to activate
                 </div>
                 <div style="font-size: 10px; margin-top: 3px; opacity: 0.6; color: #888;">
-                    🧪 Pruebas: ← → seleccionar | ESPACIO parpadeo | ENTER activar directo
+                    🧪 Testing: ← → select | SPACE blink | ENTER direct activate
                 </div>
             </div>
 
             <button class="nav-button next-button" id="nextBtn">
-                <span>Siguiente</span>
+                <span>Next</span>
                 <span>▶</span>
             </button>
         </div>
@@ -265,24 +265,24 @@
     <script>
         class EpubReader {
             constructor() {
-                console.log('📖 Inicializando EpubReader...');
+                console.log('📖 Initializing EpubReader...');
                 
                 this.currentPage = 1;
                 this.totalPages = 50;
                 this.selectedButton = 'none'; // 'prev', 'next', 'none'
                 
-                // Sistema de detección de dirección
+                // Direction detection system
                 this.gazeHistory = [];
-                this.DIRECTION_THRESHOLD = 200; // píxeles para considerar dirección
+                this.DIRECTION_THRESHOLD = 200; // pixels to consider direction
                 this.CENTER_X = window.innerWidth / 2;
                 
-                // Sistema de detección de parpadeo mejorado
+                // Enhanced blink detection system
                 this.blinkHistory = [];
                 this.lastValidGaze = Date.now();
                 this.lastGazePosition = { x: 0, y: 0 };
-                this.BLINK_TIMEOUT = 100; // ms sin datos = posible parpadeo
+                this.BLINK_TIMEOUT = 100; // ms without data = possible blink
                 this.SINGLE_BLINK_COOLDOWN = 800; // evitar activación múltiple
-                this.MOVEMENT_THRESHOLD = 200; // píxeles de movimiento súbito para detectar parpadeo
+                this.MOVEMENT_THRESHOLD = 200; // pixels of sudden movement to detect blink
                 this.invalidDataCount = 0;
                 this.INVALID_DATA_THRESHOLD = 3; // número de datos inválidos consecutivos
                 
@@ -321,7 +321,7 @@
                 const book = {};
                 for (let i = 1; i <= this.totalPages; i++) {
                     const chapterIndex = Math.floor((i - 1) / (this.totalPages / chapters.length));
-                    const paragraphCount = Math.floor(Math.random() * 3) + 2; // 2-4 párrafos por página
+                    const paragraphCount = Math.floor(Math.random() * 3) + 2; // 2-4 paragraphs per page
                     
                     let content = "";
                     for (let j = 0; j < paragraphCount; j++) {
@@ -342,15 +342,15 @@
                 const pageData = this.bookData[this.currentPage];
                 const pageContent = document.getElementById('pageContent');
                 
-                // Animación de cambio de página
+                // Page change animation
                 pageContent.classList.add('turning');
                 
                 setTimeout(() => {
                     document.getElementById('chapterTitle').textContent = pageData.chapter;
                     document.getElementById('pageText').innerHTML = pageData.content;
-                    document.getElementById('pageNumber').textContent = `Página ${this.currentPage} de ${this.totalPages}`;
+                    document.getElementById('pageNumber').textContent = `Page ${this.currentPage} of ${this.totalPages}`;
                     
-                    // Actualizar estado de botones
+                    // Update button state
                     document.getElementById('prevBtn').disabled = this.currentPage === 1;
                     document.getElementById('nextBtn').disabled = this.currentPage === this.totalPages;
                     
@@ -362,32 +362,32 @@
                 document.getElementById('prevBtn').addEventListener('click', () => this.previousPage());
                 document.getElementById('nextBtn').addEventListener('click', () => this.nextPage());
                 
-                // Atajo de teclado para probar el sistema de parpadeo
+                // Keyboard shortcut to test the blink system
                 document.addEventListener('keydown', (e) => {
                     if (e.code === 'Space') {
                         e.preventDefault();
-                        console.log('🧪 PRUEBA: Simulando parpadeo con SPACE');
+                        console.log('🧪 TEST: Simulating blink with SPACE');
                         this.detectBlink();
                     }
                     
                     if (e.code === 'Enter') {
                         e.preventDefault();
-                        console.log('🧪 PRUEBA: Activación directa con ENTER');
+                        console.log('🧪 TEST: Direct activation with ENTER');
                         this.executeSelectedAction();
                     }
                     
-                    // Atajo para cambiar selección manualmente
+                    // Shortcut to manually change selection
                     if (e.code === 'ArrowLeft') {
                         e.preventDefault();
                         this.selectedButton = 'prev';
                         this.updateButtonSelection();
-                        console.log('🧪 PRUEBA: Botón anterior seleccionado manualmente');
+                        console.log('🧪 TEST: Previous button manually selected');
                     }
                     if (e.code === 'ArrowRight') {
                         e.preventDefault();
                         this.selectedButton = 'next';
                         this.updateButtonSelection();
-                        console.log('🧪 PRUEBA: Botón siguiente seleccionado manualmente');
+                        console.log('🧪 TEST: Next button manually selected');
                     }
                 });
             }
@@ -407,18 +407,18 @@
             }
 
             startGazeSimulation() {
-                console.log('🔴 Iniciando simulación de mirada...');
+                console.log('🔴 Starting gaze simulation...');
                 
-                // Mostrar el indicador inmediatamente
+                // Show the indicator immediately
                 const gazeIndicator = document.getElementById('gazeIndicator');
                 if (gazeIndicator) {
                     gazeIndicator.style.display = 'block';
-                    console.log('✅ Indicador de mirada activado');
+                    console.log('✅ Gaze indicator activated');
                 } else {
-                    console.error('❌ No se encontró el indicador de mirada');
+                    console.error('❌ Gaze indicator not found');
                 }
                 
-                // Conectar al WebSocket del Tobii Bridge
+                // Connect to Tobii Bridge WebSocket
                 this.connectToTobii();
             }
 
@@ -429,8 +429,8 @@
                 this.ws = new WebSocket(WS_URL);
                 
                 this.ws.onopen = () => {
-                    console.log('✅ Conectado al Tobii Bridge');
-                    document.getElementById('gazeStatus').textContent = 'Tobii conectado - Mira un botón por 3 segundos';
+                    console.log('✅ Connected to Tobii Bridge');
+                    document.getElementById('gazeStatus').textContent = 'Tobii connected - Look at a button for 3 seconds';
                     document.getElementById('gazeStatus').style.color = 'lightgreen';
                 };
                 
@@ -439,7 +439,7 @@
                         const data = JSON.parse(e.data);
                         
                         if (data.valid) {
-                            // Detectar movimiento súbito (posible parpadeo)
+                            // Detect sudden movement (possible blink)
                             this.detectSuddenMovement(data.x, data.y);
                             
                             // Registrar datos válidos
@@ -447,16 +447,16 @@
                             this.lastGazePosition = { x: data.x, y: data.y };
                             this.invalidDataCount = 0; // Resetear contador de datos inválidos
                             
-                            // Procesar dirección de mirada
+                            // Process gaze direction
                             this.processGazeDirection(data.x, data.y);
                             
-                            // Actualizar posición del cursor
+                            // Update cursor position
                             this.updateGazePosition(data.x, data.y);
                             
                             // Mostrar coordenadas en tiempo real
                             if (Math.random() < 0.1) {
                                 document.getElementById('tobiiCoords').textContent = 
-                                    `Tobii: (${Math.round(data.x)}, ${Math.round(data.y)}) | Dirección: ${this.selectedButton}`;
+                                    `Tobii: (${Math.round(data.x)}, ${Math.round(data.y)}) | Direction: ${this.selectedButton}`;
                             }
                         } else {
                             // Datos inválidos - posible parpadeo
@@ -474,17 +474,17 @@
                 };
                 
                 this.ws.onclose = () => {
-                    console.log('❌ Desconectado del Tobii Bridge');
-                    document.getElementById('gazeStatus').textContent = 'Tobii desconectado - Intentando reconectar...';
+                    console.log('❌ Disconnected from Tobii Bridge');
+                    document.getElementById('gazeStatus').textContent = 'Tobii disconnected - Trying to reconnect...';
                     document.getElementById('gazeStatus').style.color = 'orange';
                     
-                    // Intentar reconectar después de 2 segundos
+                    // Try to reconnect after 2 seconds
                     setTimeout(() => this.connectToTobii(), 2000);
                 };
                 
                 this.ws.onerror = (error) => {
-                    console.error('Error en Tobii Bridge:', error);
-                    document.getElementById('gazeStatus').textContent = 'Error de conexión Tobii';
+                    console.error('Tobii Bridge error:', error);
+                    document.getElementById('gazeStatus').textContent = 'Tobii connection error';
                     document.getElementById('gazeStatus').style.color = 'red';
                 };
             }
@@ -502,31 +502,31 @@
                     this.gazeHistory.shift();
                 }
                 
-                // Determinar dirección basada en posición relativa al centro
+                // Determine direction based on position relative to center
                 let newSelection = 'none';
                 
                 if (x < this.CENTER_X - this.DIRECTION_THRESHOLD) {
-                    newSelection = 'prev'; // Mirando a la izquierda
-                    console.log(`👀 Mirando IZQUIERDA: x=${Math.round(x)} < ${Math.round(this.CENTER_X - this.DIRECTION_THRESHOLD)}`);
+                    newSelection = 'prev'; // Looking left
+                    console.log(`👀 Looking LEFT: x=${Math.round(x)} < ${Math.round(this.CENTER_X - this.DIRECTION_THRESHOLD)}`);
                 } else if (x > this.CENTER_X + this.DIRECTION_THRESHOLD) {
-                    newSelection = 'next'; // Mirando a la derecha
-                    console.log(`👀 Mirando DERECHA: x=${Math.round(x)} > ${Math.round(this.CENTER_X + this.DIRECTION_THRESHOLD)}`);
+                    newSelection = 'next'; // Looking right
+                    console.log(`👀 Looking RIGHT: x=${Math.round(x)} > ${Math.round(this.CENTER_X + this.DIRECTION_THRESHOLD)}`);
                 } else {
-                    console.log(`👀 Mirando CENTRO: x=${Math.round(x)} (Centro: ${Math.round(this.CENTER_X)})`);
+                    console.log(`👀 Looking CENTER: x=${Math.round(x)} (Center: ${Math.round(this.CENTER_X)})`);
                 }
                 
                 // Solo cambiar si hay un cambio real y verificar disponibilidad de botones
                 if (newSelection !== this.selectedButton) {
                     if (newSelection === 'prev' && this.currentPage <= 1) {
-                        console.log(`❌ No puede ir a página anterior - ya en página ${this.currentPage}`);
-                        newSelection = 'none'; // No puede ir a página anterior
+                        console.log(`❌ Cannot go to previous page - already on page ${this.currentPage}`);
+                        newSelection = 'none'; // Cannot go to previous page
                     }
                     if (newSelection === 'next' && this.currentPage >= this.totalPages) {
-                        console.log(`❌ No puede ir a página siguiente - ya en página ${this.currentPage} de ${this.totalPages}`);
-                        newSelection = 'none'; // No puede ir a página siguiente
+                        console.log(`❌ Cannot go to next page - already on page ${this.currentPage} of ${this.totalPages}`);
+                        newSelection = 'none'; // Cannot go to next page
                     }
                     
-                    console.log(`🔄 Cambiando selección: "${this.selectedButton}" → "${newSelection}"`);
+                    console.log(`🔄 Changing selection: "${this.selectedButton}" → "${newSelection}"`);
                     this.selectedButton = newSelection;
                     this.updateButtonSelection();
                 }
@@ -540,14 +540,14 @@
                 prevBtn.classList.remove('selected');
                 nextBtn.classList.remove('selected');
                 
-                // Aplicar selección actual
+                // Apply current selection
                 if (this.selectedButton === 'prev') {
                     prevBtn.classList.add('selected');
-                    document.getElementById('gazeStatus').textContent = `ANTERIOR seleccionado (${this.currentPage}→${this.currentPage-1}) - Parpadea para activar`;
+                    document.getElementById('gazeStatus').textContent = `PREVIOUS selected (${this.currentPage}→${this.currentPage-1}) - Blink to activate`;
                     document.getElementById('gazeStatus').style.color = 'lightgreen';
                 } else if (this.selectedButton === 'next') {
                     nextBtn.classList.add('selected');
-                    document.getElementById('gazeStatus').textContent = `SIGUIENTE seleccionado (${this.currentPage}→${this.currentPage+1}) - Parpadea para activar`;
+                    document.getElementById('gazeStatus').textContent = `NEXT selected (${this.currentPage}→${this.currentPage+1}) - Blink to activate`;
                     document.getElementById('gazeStatus').style.color = 'lightblue';
                 } else {
                     document.getElementById('gazeStatus').textContent = `Página ${this.currentPage}/${this.totalPages} - Mira izquierda/derecha para seleccionar`;
